@@ -32,10 +32,11 @@ function RSVP() {
     if (!supabase) { setError('Reservations are not connected yet. Please try again later.'); return; }
     setSaving(true);
     const record = { name: form.name.trim(), phone: form.phone.trim(), attending: form.attending === 'yes', guests: form.attending === 'yes' ? Number(form.guests) : 0, note: form.note.trim() || null };
-    const { data, error: saveError } = await supabase.from('wedding_rsvps').insert(record).select('id').single();
-    if (saveError) { setSaving(false); setError('We could not save your reservation. Please try again.'); return; }
+    const { error: saveError } = await supabase.from('wedding_rsvps').insert(record);
+    if (saveError) { setSaving(false); setError('We could not save your reservation. Please try again. If the problem continues, the wedding RSVP database may not be configured yet.'); return; }
+    // Do not request the inserted row back: public guests intentionally have no SELECT permission.
     // The Edge Function sends the notification to Michael's Gmail. The reservation remains saved if email delivery fails.
-    const { error: emailError } = await supabase.functions.invoke('notify-wedding-rsvp', { body: { ...record, reservationId: data.id } });
+    const { error: emailError } = await supabase.functions.invoke('notify-wedding-rsvp', { body: record });
     setSaving(false);
     if (emailError) { setError('Your reservation was saved, but the email notification could not be sent. Please contact the couple.'); return; }
     setSubmitted(true);
